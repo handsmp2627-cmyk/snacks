@@ -1462,7 +1462,7 @@ function renderPlan(){
   if(modes.change) b+='<div class="warn">Change window: only the days still open below can change. A reason is required.</div>';
   if(modes.override) b+='<div class="warn">Some days are closed. As '+esc(S.user.role)+' you can override them – a reason is required.</div>';
   if(!modes.open&&!modes.change&&!modes.override) b+='<div class="info">This week is closed – view only.</div>';
-  if(r.days.some(function(d){ return d.AM.grp||(hasPM&&d.PM.grp); })) b+='<div class="info">Bundled delivery: days delivered together are planned together – one number covers Day 1–2 (Monday delivery) and one covers Day 3–5 (Wednesday delivery).</div>'; // v9.91
+  if(r.days.some(function(d){ return d.AM.grp||(hasPM&&d.PM.grp); })) b+='<div class="info">Bundled delivery: Day 1–2 (Monday delivery) are locked and planned together, and so are Day 3–5 (Wednesday delivery). Each day has its own number – fill all the days of a group before saving.</div>'; // v9.91
   $('pBanner').innerHTML=b;
   var h='<tr><th>Day</th><th>AM</th>'+(hasPM?'<th>PM</th>':'')+'</tr>';
   r.days.forEach(function(d,i){
@@ -1495,12 +1495,7 @@ function onPlanInput(el,students){
   var box=el.parentNode, v=el.value===''?null:+el.value;
   box.classList.toggle('over', v!=null && v>students);
   box.querySelector('.tag').textContent = v!=null && v>students ? 'above '+students : (el.value!==el.dataset.orig?'edited':'');
-  if(el.dataset.grp) Array.prototype.forEach.call(document.querySelectorAll('#pGrid input:not([disabled])'),function(o){ // v9.91: days delivered together share one quantity
-    if(o===el||o.dataset.sh!==el.dataset.sh||o.dataset.grp!==el.dataset.grp) return;
-    o.value=el.value; var bx=o.parentNode, vv=o.value===''?null:+o.value;
-    bx.classList.toggle('over', vv!=null && vv>students);
-    bx.querySelector('.tag').textContent = vv!=null && vv>students ? 'above '+students : (o.value!==o.dataset.orig?'edited':'');
-  });
+  // v9.93: each day keeps its own quantity (the v9.91 auto-fill of days delivered together is removed)
   checkReason();
 }
 function changedInputs(){
