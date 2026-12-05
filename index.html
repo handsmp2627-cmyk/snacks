@@ -224,6 +224,8 @@
   .astu button{font-size:12px;padding:5px 10px;width:auto;flex:0 0 auto;margin:0}
   .astu > div{flex:1 1 auto;text-align:left}
   .astu.hid{display:none}
+  .aname{margin-top:5px} .aname input{width:100%;box-sizing:border-box;padding:6px 8px;font-size:14px;margin:0} .aname .mini{display:block}
+  .algn{display:block;font-size:11px;color:#5a3600;direction:ltr;text-align:right;font-weight:400;line-height:1.5}
   .amore{background:none;border:none;color:#2f5597;font-weight:600;padding:6px 0;cursor:pointer}
   .achk{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:4px 0 8px}
   .achk label{font-weight:normal;margin:0;display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:6px;font-size:13px}
@@ -808,7 +810,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbyzRf6yjLSRwU1wY_KvcIIGY4
 var S = { user:null, uid:'', pin:'', schools:[], reasons:[], plan:null, daily:null, now:null };
 function $(id){ return document.getElementById(id); }
 /* Calls that are safe to repeat automatically if Google returns an error page (busy server). */
-var NO_RETRY = { apiStorageSave:1, apiStrikeSet:1, apiStrikeRemove:1, apiTrkDownload:1, apiSupResolve:1, apiSupDownload:1, apiSupVouchers:1, apiRecessDay:1, apiWhReturnType:1, apiDecide:1, apiRequestStudents:1, apiRequestChange:1, apiAllergyAdd:1, apiAllergyRemove:1, apiSaveOps:1, apiDropout:1, apiRequestReceived:1, apiWhMenuChange:1, apiWhMenuRemove:1, apiWhReturn:1, apiWhReturnCancel:1 };
+var NO_RETRY = { apiStorageSave:1, apiStrikeSet:1, apiStrikeRemove:1, apiTrkDownload:1, apiSupResolve:1, apiSupDownload:1, apiSupVouchers:1, apiRecessDay:1, apiWhReturnType:1, apiDecide:1, apiRequestStudents:1, apiRequestChange:1, apiAllergyAdd:1, apiAllergyRemove:1, apiAllergyName:1, apiSaveOps:1, apiDropout:1, apiRequestReceived:1, apiWhMenuChange:1, apiWhMenuRemove:1, apiWhReturn:1, apiWhReturnCancel:1 };
 var DEBUG = /[?&]debug=1/.test(location.search);
 function dbg(fn, srv, tot){ var d=$('dbg'); if(!d){ d=document.createElement('div'); d.id='dbg'; d.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#111;color:#0f0;font:11px monospace;padding:4px 8px;z-index:40;max-height:30vh;overflow:auto'; document.body.appendChild(d); }
   d.innerHTML='<div>'+fn+': server '+(srv/1000).toFixed(2)+' s · total '+(tot/1000).toFixed(2)+' s · Google/network '+((tot-srv)/1000).toFixed(2)+' s</div>'+d.innerHTML; }
@@ -1294,7 +1296,7 @@ function renderKitchen(){
           if(x.canDist) dc+='<button class="lbtn" id="kb_'+x.id+'" onclick="kLeft(\''+x.id+'\')">Double / leftover</button>'; }
       }
       if(x.ordered!==null) tO+=pv; if(x.confirmed&&x.dist!==null) tD+=x.dist; if(x.confirmed&&(x.left||x.helpers)) tL+=(x.left||0)+(x.helpers||0);
-      h+='<tr class="'+(x.works&&x.ordered===null?'miss':'')+'"><td class="nm">'+esc(x.name)+'<small>'+sub+'</small><small>'+kChip(x)+'</small>'+(x.alg&&x.alg.list.length&&!x.onSnacks?'<small class="algs">⚠ '+algList(x.alg)+(x.alg.multi?' · <span class="multi">'+x.alg.multi+' with 2+ allergies</span>':'')+'</small>':'')+'<small class="overmsg'+(oOver||dOver?'':' hidden')+'" id="kw_'+x.id+'">Above enrolment ('+x.students+')</small></td><td>'+oc+'</td>'+(anyConf?'<td>'+dc+'</td>':'')+'</tr>';
+      h+='<tr class="'+(x.works&&x.ordered===null?'miss':'')+'"><td class="nm">'+esc(x.name)+'<small>'+sub+'</small><small>'+kChip(x)+'</small>'+(x.alg&&x.alg.list.length&&!x.onSnacks?'<small class="algs">⚠ '+algList(x.alg)+(x.alg.multi?' · <span class="multi">'+x.alg.multi+' with 2+ allergies</span>':'')+'</small>':'')+(x.algStu&&x.algStu.length&&!x.onSnacks?'<small class="algn">'+x.algStu.map(function(a){ return (a.multi?'⚠ ':'')+(a.name?'<b dir="auto">'+esc(a.name)+'</b>':'<i>name not entered</i>')+' ('+esc(a.grade||'?')+') '+esc(a.alg.join(' + ')); }).join('<br>')+'</small>':'')+'<small class="overmsg'+(oOver||dOver?'':' hidden')+'" id="kw_'+x.id+'">Above enrolment ('+x.students+')</small></td><td>'+oc+'</td>'+(anyConf?'<td>'+dc+'</td>':'')+'</tr>';
       if(x.canDist) h+='<tr class="sub hidden" id="ks_'+x.id+'"><td colspan="3"><div class="lbox"><div class="lhd">Ordered <b>'+x.ordered+'</b>. Change prepared only if the kitchen prepared a different number. Total distributed = prepared – leftover = students reached + double portions.</div>'+
         '<div class="lrow"><label>Prepared<input type="number" inputmode="numeric" min="0" id="kp_'+x.id+'" value="'+pv+'" oninput="kLeftCheck(\''+x.id+'\')"></label>'+
         '<label>+ Double portions<input type="number" inputmode="numeric" min="0" id="kdb_'+x.id+'" value="'+(x.dbl||'')+'" placeholder="0" oninput="kLeftCheck(\''+x.id+'\')"></label></div>'+
@@ -1755,14 +1757,15 @@ function renderAlg(){
   show($('aErr'),'');
   if(!r.algFull){ $('aList').innerHTML='<div class="info">The list of students is not loaded yet – counts only (see above).</div>'; $('aAddBtn').classList.add('hidden'); $('aAddBox').classList.add('hidden'); return; }
   var L=r.algStudents||[];
+  if(r.algNames && r.algNameEdit && L.length) h+='<div class="info">Kitchen / nearby school: next to each student, type the <b>first name in full + the first letter of the family name</b> (e.g. <b>Ahmad K.</b> / <b dir="rtl">أحمد ك.</b>). It saves when you leave the box. The kitchen supervisor sees these names when confirming the order. Do not write the full family name or phone numbers.</div>'; // v9.99
   ['AM','PM'].forEach(function(sh){
     var l=L.filter(function(e){return e.shift===sh;}).sort(function(a,b){ return (b.multi?1:0)-(a.multi?1:0) || (a.status==='Active'?1:0)-(b.status==='Active'?1:0); }); if(!l.length) return;
     if(L.some(function(e){return e.shift!==sh;})) h+='<div class="sec">'+sh+'</div>';
     l.forEach(function(e, i){
-      var hid = i>=8 && !e.multi && e.status==='Active';
+      var hid = !r.algNames && i>=8 && !e.multi && e.status==='Active'; // v9.99: all shown when names are entered
       var st = e.status==='Active' ? '' : '<span class="badge">'+esc(e.status==='Pending add'?'waiting for approval':e.status==='Pending removal'?'removal waiting for approval':e.status)+'</span> ';
       h+='<div class="astu'+(e.multi?' m':'')+(hid?' hid':'')+'"><div>'+(e.multi?'<span class="multi">⚠ </span>':'')+'<b>'+esc(e.grade||'Grade ?')+'</b> · '+e.alg.map(function(a){return esc(a.l);}).join(' + ')+
-        (e.note?'<div class="tag">'+esc(e.note)+'</div>':'')+(st?'<div>'+st+'</div>':'')+'</div>'+
+        (e.note?'<div class="tag">'+esc(e.note)+'</div>':'')+(r.algNames?'<div class="aname">'+(r.algNameEdit?'<input type="text" dir="auto" maxlength="40" autocomplete="off" id="an_'+e.id+'" value="'+esc(e.name||'')+'" placeholder="First name + family initial, e.g. Ahmad K." onchange="algName(\''+e.id+'\')"><span class="mini" id="ans_'+e.id+'"></span>':(e.name?'<b dir="auto">'+esc(e.name)+'</b>':'<span class="mini">name not entered</span>'))+'</div>':'')+(st?'<div>'+st+'</div>':'')+'</div>'+
         (r.canEdit && e.status==='Active' ? '<button class="btn sec" onclick="algRemove(\''+e.id+'\')">Remove</button>' : '')+'</div>';
     });
   });
@@ -1786,6 +1789,16 @@ function sendAlgAdd(){
     busy(false); var msg = x.status==='Approved' ? 'Student added.' : 'Sent to your Project Officer for approval ('+x.id+').';
     store(cKey('apiGetInfo',[S.uid,S.pin,$('iSchool').value]),null); loadInfo(true); loadApprovals(); show($('aOk'),msg);
   }).catch(function(e){ busy(false); show($('aErr'),e); });
+}
+/* v9.99: name of an allergy student (kitchen / nearby schools) – saved when the box is left */
+function algName(id){
+  var el=$('an_'+id), st=$('ans_'+id); if(!el) return;
+  var v=el.value.replace(/\s+/g,' ').trim(); el.value=v; st.textContent='Saving…'; show($('aErr'),'');
+  call('apiAllergyName',S.uid,S.pin,S.info.school.id,id,v).then(function(x){
+    st.textContent=x.name?'✓ saved':'✓ cleared';
+    (S.info.algStudents||[]).forEach(function(e){ if(e.id===id) e.name=x.name; });
+    store(cKey('apiGetInfo',[S.uid,S.pin,$('iSchool').value]),null);
+  }).catch(function(e){ st.textContent='not saved'; show($('aErr'),e); });
 }
 function algRemove(id){
   var rs=prompt('Reason for removing this student (e.g. left the school, wrong entry):'); if(!rs) return;
