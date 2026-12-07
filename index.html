@@ -975,7 +975,7 @@ function applyLogin(r, uid, pin){
     $('tDash').classList.toggle('hidden', !r.user.dash);
     kBadge();
     var kr = hasK ? '• <b>Kitchen sandwiches</b>: send the number needed by <b>'+esc(r.kRules.am)+'</b> (AM)'+(r.kRules.shifts.indexOf('PM')>=0?' and <b>'+esc(r.kRules.pm)+'</b> (PM)':'')+'. You can correct it until the kitchen confirms.<br>'+
-      '• After the kitchen confirms, prepared = the order and total distributed = prepared. If students got a second sandwich, sandwiches were left over (given to staff), or the kitchen prepared a different number, press <b>Double / leftover</b> next to the school – total distributed = prepared – leftover, and students reached = total distributed – double portions. Kitchen leftovers are not carried to the next day. If nothing is entered, the day counts as all distributed with no leftover. Same day applies at once; after that the Project Officer approves.' : '';
+      '• After the kitchen confirms, prepared = the order and total distributed = prepared. If students got extra sandwiches (up to 3 per student), sandwiches were left over (given to staff), or the kitchen prepared a different number, press <b>Double / leftover</b> next to the school – total distributed = prepared – leftover, and students reached = total distributed – double portions. Kitchen leftovers are not carried to the next day. If nothing is entered, the day counts as all distributed with no leftover. Same day applies at once; after that the Project Officer approves.' : '';
     if(!hasSnack) $('rules').innerHTML = kr + '<br>• <b>School info</b>: working days, students with allergies, student numbers and PM changes go to your Project Officer for approval.';
     else if(kr) $('rules').innerHTML += '<br>'+kr;
     $('lPin').value='';
@@ -1368,7 +1368,7 @@ function kLeftCheck(id){
   if(p===''){ c.className='lchk bad'; c.textContent='Enter the number prepared.'; return; }
   var d=+p-(+l||0)-hp, st=d-db;
   if(d<0){ c.className='lchk bad'; c.textContent='⚠ The leftover ('+(+l||0)+') is more than the number prepared ('+p+').'; return; }
-  if(db>st){ c.className='lchk bad'; c.textContent='⚠ Double portions ('+db+') cannot be more than the students who got a sandwich ('+st+').'; return; }
+  if(db>2*st){ c.className='lchk bad'; c.textContent='⚠ Double portions ('+db+') cannot be more than twice the students who got a sandwich ('+st+') – up to 3 per student.'; return; }
   c.className='lchk good';
   c.textContent='Students reached '+st+(db?' + double portions '+db:'')+' = total distributed '+d+' (prepared '+p+' – leftover '+(+l||0)+')'+(+p!==x.ordered?' · prepared differs from the order ('+x.ordered+')':'');
   if(w) w.classList.toggle('hidden', !(st>x.students));
@@ -1379,7 +1379,7 @@ function kSaveLeft(id){
   if(p===''){ show($('kErr'),x.name+': enter the number prepared.'); window.scrollTo(0,0); return; }
   var d=+p-(+l||0)-(+hp||0);
   if(d<0){ show($('kErr'),x.name+': the leftover is more than the number prepared.'); window.scrollTo(0,0); return; }
-  if((+db||0)>d-(+db||0)){ show($('kErr'),x.name+': double portions cannot be more than the students who got a sandwich.'); window.scrollTo(0,0); return; }
+  if((+db||0)>2*(d-(+db||0))){ show($('kErr'),x.name+': double portions cannot be more than twice the students who got a sandwich (up to 3 per student).'); window.scrollTo(0,0); return; }
   busy(true);
   call('apiKitchenDist',S.uid,S.pin,S.k.ds,S.k.shift,[{id:id, prep:p, left:l, dbl:db, helpers:0, note:$('kn_'+id).value}]).then(function(r){
     kDone(r.pending ? 'Sent to your Project Officer for approval.' : r.saved ? 'Saved.' : 'Nothing changed.');
@@ -2189,7 +2189,7 @@ function xferAdd(sh){
   calc();
 }
 /* v9.17: optional Out lines */
-var XL = { dbl:['+ Double portions','Double portions','A second snack given to students who already got one.'],
+var XL = { dbl:['+ Double portions','Double portions','Extra snacks given to students who already got one (up to 2 more each, 3 parcels per student maximum).'],
   helpers:['Given to helpers','Given to helpers','Parcels given to school staff / helpers.'],
   thrown:['Damaged / thrown<small class="rnote">small quantities only – for larger quantities call Mohamad Houshaimy for a return</small>','Damaged / thrown (small qty)',''],
   loss:['Loss<small class="rnote">miscount at reception – the waybill was signed for the full quantity</small>','Loss (miscount, waybill signed)','Do not change “received”: the waybill was signed. Report the missing parcels here with a short note.'] };
@@ -2290,7 +2290,7 @@ function saveDaily(){
     var nt=v.tList.filter(function(t){ return +t.qty>0 && !t.to; })[0]; if(nt){ err=sh+': choose the school the '+nt.qty+' parcels were transferred to.'; return; }
     v.tList=v.tList.filter(function(t){ return +t.qty>0; }); delete v.tTo;
     var a=acct(x,v); if(a.diff!==0){ err=sh+': '+(a.diff>0? a.diff+' parcel'+(a.diff>1?'s':'')+' not accounted for' : (-a.diff)+' parcel'+(a.diff<-1?'s':'')+' more than available')+' – available '+a.av+', accounted for '+a.out+'. Count again.'; return; }
-    if((+v.dbl||0)>(+v.distributed)-(+v.dbl||0)) err=sh+': double portions cannot be more than the students who got a snack.';
+    if((+v.dbl||0)>2*((+v.distributed)-(+v.dbl||0))) err=sh+': double portions cannot be more than twice the students who got a snack (up to 3 parcels per student).';
     if(+v.loss>0 && !String(v.lossNote||'').trim()){ err=sh+': add a short note for the loss (e.g. miscounted at reception, waybill signed for the full quantity).'; return; }
     var b10=(+v.received||0)||a.av; if(+v.thrown>0 && b10>0 && +v.thrown>0.1*b10) warn.push(sh+': damaged / thrown ('+v.thrown+') is more than 10% of '+b10+'. Did you call Mohamad Houshaimy for a return?');
     if((+v.distributed)-(+v.dbl||0)>x.students) warn.push(sh+': students reached is above enrolment ('+x.students+').');
