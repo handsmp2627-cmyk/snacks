@@ -774,7 +774,7 @@
   </div>
   <div class="card">
     <h2>Warehouse</h2>
-    <div class="seg" id="wTabs"><button id="wTabMenu" class="on" onclick="wTab('menu')">Menu changes<small>other snacks, same parcels</small></button><button id="wTabRet" onclick="wTab('ret')">Returns<small>back to the supplier</small></button><button id="wTabSup" onclick="wTab('sup')">Supplier order<small>checks and Excel</small></button><button id="wTabTrk" onclick="wTab('trk')">Trucks<small>schools per truck</small></button></div>
+    <div class="seg" id="wTabs"><button id="wTabMenu" class="on" onclick="wTab('menu')">Menu changes<small>other snacks, same parcels</small></button><button id="wTabRet" onclick="wTab('ret')">Returns<small>back to the supplier</small></button><button id="wTabSup" onclick="wTab('sup')">Supplier order<small>checks and Excel</small></button><button id="wTabTrk" onclick="wTab('trk')">Trucks<small>schools per truck</small></button><button id="wTabWk" class="hidden" onclick="wTab('wk')">WFP weekly<small>check and Excel</small></button></div>
     <label for="wDate">Day</label>
     <select id="wDate" onchange="wLoad()"></select>
     <div id="wBanner"></div>
@@ -810,7 +810,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbyzRf6yjLSRwU1wY_KvcIIGY4
 var S = { user:null, uid:'', pin:'', schools:[], reasons:[], plan:null, daily:null, now:null };
 function $(id){ return document.getElementById(id); }
 /* Calls that are safe to repeat automatically if Google returns an error page (busy server). */
-var NO_RETRY = { apiStorageSave:1, apiStrikeSet:1, apiStrikeRemove:1, apiTrkDownload:1, apiSupResolve:1, apiSupDownload:1, apiSupVouchers:1, apiRecessDay:1, apiWhReturnType:1, apiDecide:1, apiRequestStudents:1, apiRequestChange:1, apiAllergyAdd:1, apiAllergyRemove:1, apiAllergyName:1, apiSaveOps:1, apiDropout:1, apiRequestReceived:1, apiWhMenuChange:1, apiWhMenuRemove:1, apiWhReturn:1, apiWhReturnCancel:1 };
+var NO_RETRY = { apiStorageSave:1, apiStrikeSet:1, apiStrikeRemove:1, apiTrkDownload:1, apiSupResolve:1, apiSupDownload:1, apiWkNoDist:1, apiWkDownload:1, apiSupVouchers:1, apiRecessDay:1, apiWhReturnType:1, apiDecide:1, apiRequestStudents:1, apiRequestChange:1, apiAllergyAdd:1, apiAllergyRemove:1, apiAllergyName:1, apiSaveOps:1, apiDropout:1, apiRequestReceived:1, apiWhMenuChange:1, apiWhMenuRemove:1, apiWhReturn:1, apiWhReturnCancel:1 };
 var DEBUG = /[?&]debug=1/.test(location.search);
 function dbg(fn, srv, tot){ var d=$('dbg'); if(!d){ d=document.createElement('div'); d.id='dbg'; d.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#111;color:#0f0;font:11px monospace;padding:4px 8px;z-index:40;max-height:30vh;overflow:auto'; document.body.appendChild(d); }
   d.innerHTML='<div>'+fn+': server '+(srv/1000).toFixed(2)+' s · total '+(tot/1000).toFixed(2)+' s · Google/network '+((tot-srv)/1000).toFixed(2)+' s</div>'+d.innerHTML; }
@@ -3012,6 +3012,55 @@ window.addEventListener('beforeunload', function(e){ if(planDirty()){ e.preventD
 
 /* ---------- v9.58: Warehouse tile → Trucks (schools per truck, crates of 30) ---------- */
 var TRK = { d:null };
+/* v10.01: WFP weekly data – Project Manager only (check, "No distribution", Excel) */
+var WK = { mon:'', d:null };
+function wkLoadUi(mon){
+  if(mon) WK.mon=mon;
+  $('wBody').innerHTML='<div class="card"><div class="meta">Checking the week…</div></div>';
+  call('apiWkCheck',S.uid,S.pin,WK.mon||'').then(function(r){ WK.d=r; WK.mon=r.mon; if(W.tab==='wk') wkRender(); })
+    .catch(function(e){ show($('wErr'),e); $('wBody').innerHTML=''; });
+}
+function wkRender(){
+  var r=WK.d, h='<div class="card"><h2>WFP weekly data</h2><label for="wkWeek">Week</label><select id="wkWeek" onchange="wkLoadUi(this.value)">'+
+    r.weeks.map(function(w){ return '<option value="'+w.value+'"'+(w.value===r.mon?' selected':'')+'>'+esc(w.label)+'</option>'; }).join('')+'</select>';
+  if(r.missing.length){
+    var nd=r.missing.reduce(function(a,x){ return a+x.days.length; },0);
+    h+='<div class="bigred"><h3>⚠ NOT COMPLETE – '+nd+' school day'+(nd===1?'':'s')+' with no figures</h3>Same list as the red block of the weekly tab. Fix the figures in the tool, or mark a day \'No distribution\' if nothing was given out.</div>';
+  } else h+='<div class="ok" style="display:block">✓ Complete – no working day without figures this week.</div>';
+  if(r.sent) h+='<div class="warn" style="display:block;margin-top:8px">This week is older than the rebuild window, so the download gives the tab as it was sent (not rewritten).</div>';
+  h+='<button class="btn" style="margin-top:10px" onclick="wkDownload(this)">⬇ Weekly data (Excel) – '+esc(r.tab)+'</button></div>';
+  r.missing.forEach(function(x,i){
+    h+='<div class="card"><h2 dir="auto">'+esc(x.name)+' <small>'+esc(x.id)+' · '+esc(x.shift)+' · '+esc(x.col)+'</small></h2><div class="meta">'+esc(x.why)+(x.monitor?' · '+esc(x.monitor):'')+'</div>';
+    x.days.forEach(function(ds,j){
+      var id='wk_'+i+'_'+j;
+      h+='<div style="margin-top:8px"><b>'+esc(x.labels[j])+'</b> <button class="lbtn" onclick="var b=document.getElementById(\''+id+'\'); b.classList.toggle(\'hidden\')">No distribution…</button>'+
+        '<div class="hidden" id="'+id+'"><select id="'+id+'_r"><option value="">Select a reason</option>'+r.reasons.map(function(q){ return '<option>'+esc(q)+'</option>'; }).join('')+'</select>'+
+        '<input id="'+id+'_n" placeholder="Note (e.g. closed Thursday, parcels given Friday)" maxlength="300">'+
+        '<button class="btn" onclick="wkNoDist(this,\''+ds+'\',\''+esc(x.id)+'\',\''+x.shift+'\',\''+id+'\')">Confirm – no distribution</button></div></div>';
+    });
+    h+='</div>';
+  });
+  if(r.nodist.length) h+='<div class="card"><h2>Marked \'No distribution\' this week</h2>'+r.nodist.map(function(o){ return '<div class="meta" dir="auto">'+esc(o.label)+' · '+esc(o.name)+' '+esc(o.shift)+' – '+esc(o.reason)+(o.note?' ('+esc(o.note)+')':'')+' · '+esc(o.by)+'</div>'; }).join('')+'</div>';
+  $('wBody').innerHTML=h;
+}
+function wkNoDist(btn,ds,school,shift,id){
+  var reason=$(id+'_r').value, note=$(id+'_n').value;
+  show($('wErr'),''); show($('wOk'),'');
+  if(!reason){ show($('wErr'),'Choose a reason.'); window.scrollTo(0,0); return; }
+  btn.disabled=true; busy(true);
+  call('apiWkNoDist',S.uid,S.pin,ds,school,shift,reason,note).then(function(r){ busy(false); WK.d=r; wkRender(); show($('wOk'),'Recorded – the weekly tab drops this day at its next update (or when you download).'); window.scrollTo(0,0); })
+    .catch(function(e){ busy(false); btn.disabled=false; show($('wErr'),e); window.scrollTo(0,0); });
+}
+function wkDownload(btn){
+  btn.disabled=true; busy(true); show($('wErr'),''); show($('wOk'),'');
+  call('apiWkDownload',S.uid,S.pin,WK.mon).then(function(r){
+    busy(false); WK.d=r; wkRender();
+    var bin=atob(r.b64), a=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i);
+    var url=URL.createObjectURL(new Blob([a],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})), l=document.createElement('a');
+    l.href=url; l.download=r.name; document.body.appendChild(l); l.click(); setTimeout(function(){ URL.revokeObjectURL(url); l.remove(); },3000);
+    show($('wOk'),'Downloaded: '+r.name+(r.missing.length?' – still NOT COMPLETE, see the list.':' – complete.'));
+  }).catch(function(e){ busy(false); btn.disabled=false; show($('wErr'),e); });
+}
 function trkLoadUi(){
   var ds=$('wDate').value||todayLocal();
   $('wBody').innerHTML='<div class="card"><div class="meta">Preparing the trucks for this day…</div></div>';
@@ -3136,7 +3185,7 @@ function initWh(){
   if(!$('wDate').options.length) $('wDate').innerHTML='<option value="'+todayLocal()+'">Today</option>';
   wLoad();
 }
-function wTab(t){ W.tab=t; $('wTabMenu').classList.toggle('on',t==='menu'); $('wTabRet').classList.toggle('on',t==='ret'); $('wTabSup').classList.toggle('on',t==='sup'); $('wTabTrk').classList.toggle('on',t==='trk'); show($('wOk'),''); show($('wErr'),'');
+function wTab(t){ W.tab=t; $('wTabMenu').classList.toggle('on',t==='menu'); $('wTabRet').classList.toggle('on',t==='ret'); $('wTabSup').classList.toggle('on',t==='sup'); $('wTabTrk').classList.toggle('on',t==='trk'); $('wTabWk').classList.toggle('on',t==='wk'); $('wDate').classList.toggle('hidden',t==='wk'); var wdl=document.querySelector('label[for=wDate]'); if(wdl) wdl.classList.toggle('hidden',t==='wk'); show($('wOk'),''); show($('wErr'),'');
   if((t==='sup'||t==='trk') && !W.supOnce){ W.supOnce=1; var tm=tomorrowLocal(), o=$('wDate').querySelector('option[value="'+tm+'"]'); if(o && $('wDate').value===todayLocal()){ $('wDate').value=tm; wLoad(); return; } } // v9.46: the order to send is usually tomorrow's
   if(W.d) wRender(); }
 function wLoad(keepMsg){
@@ -3148,12 +3197,13 @@ function wRender(){
   var r=W.d;
   $('wDate').innerHTML=r.dates.map(function(d){return '<option value="'+d.value+'">'+esc(d.label)+'</option>';}).join(''); $('wDate').value=r.ds;
   $('wTabRet').classList.toggle('hidden', r.role==='la' && !r.returns.length && false);
+  $('wTabWk').classList.toggle('hidden', r.role!=='pm'); // v10.01
   var b='';
   if(r.locked) b+='<div class="warn">'+esc(r.label)+' is in a closed month (the waybill was sent on '+esc(r.lockTs)+') – view only.</div>';
   if(r.supRed && r.supRed.n) b+='<div class="bigred"><h3>⚠ '+r.supRed.n+' school shift'+(r.supRed.n>1?'s':'')+' working '+esc(r.supRed.label)+' with NO PLAN</h3>Open <b>Supplier order</b> to clear '+(r.supRed.n>1?'them':'it')+' before the order goes to the supplier.</div>'; // v9.46
   $('wBanner').innerHTML=b;
   wApprovals();
-  if(W.tab==='sup'){ supLoad(); return; } if(W.tab==='trk'){ trkLoadUi(); return; } // v9.46
+  if(W.tab==='sup'){ supLoad(); return; } if(W.tab==='trk'){ trkLoadUi(); return; } if(W.tab==='wk'){ if(r.role==='pm') wkLoadUi(); else wTab('menu'); return; } // v9.46
   $('wBody').innerHTML = W.tab==='menu' ? wMenuHtml() : wRetHtml();
   if(W.tab==='menu') wMenuSync(); else wRetSync();
 }
