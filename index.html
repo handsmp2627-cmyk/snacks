@@ -399,6 +399,7 @@
     <button class="tile snk" onclick="go('plan')"><b>Weekly snack plan</b><span id="tPlan">Forecast per school, day and shift.</span></button>
     <button class="tile snk" onclick="go('daily')"><b>Snacks distribution <span id="tDailyBadge"></span></b><span id="tDaily">Received, distributed and leftovers – every day.</span></button>
     <button class="tile hidden" id="tCi" onclick="go('ci')" style="border-left-color:#0b7a75"><b>Check-in <span id="tCiBadge"></span></b><span>Arrive at and leave a school with one tap – the school QR still works the same way.</span></button>
+    <button class="tile hidden" id="tDst" onclick="go('dst')" style="border-left-color:#b3261e"><b>School status</b><span>Tap AM or PM to close a school today.</span></button>
     <button class="tile" id="tOdk" onclick="go('odk')" style="border-left-color:#7a4bb8"><b>ODK forms</b><span>Weekly MoDA monitoring forms still pending, by school – view only.</span></button>
     <button class="tile" id="tDtt" onclick="go('dtt')" style="border-left-color:#c2410c"><b>DTT deliveries</b><span>School deliveries in SMeTS not yet scanned in school – view only.</span></button>
 
@@ -419,6 +420,25 @@
   </div>
   <div class="err" id="dttErr"></div>
   <div id="dttBody"></div>
+</section>
+
+<!-- SCHOOL STATUS (v10.02) -->
+<section id="v-dst" class="hidden">
+  <style>
+    .dsr{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+    .dsn{flex:1;min-width:0;text-align:right}.dsn b{display:block;font-size:15px;direction:rtl}.dsn small{color:var(--muted);font-size:11px}
+    .dsb{flex:0 0 74px;height:52px;border-radius:10px;border:0;font:700 15px/1.1 inherit;cursor:pointer;color:#fff}
+    .dsb small{display:block;font-size:11px;font-weight:600;opacity:.9}
+    .dsb.op{background:#2e7d32}.dsb.cl{background:#b3261e}.dsb.off{background:#e3e6ec;color:#666}.dsb:disabled{opacity:.55;cursor:default}
+    .dsb.none{display:inline-block;flex:0 0 74px;text-align:center;color:#bbb;background:none}
+  </style>
+  <div class="card">
+    <h2>School status – today</h2>
+    <div class="meta" id="dstMeta"></div>
+    <input id="dstQ" placeholder="Search a school" oninput="dstRender()" style="margin-top:10px">
+  </div>
+  <div class="err" id="dstErr"></div>
+  <div id="dstBody"></div>
 </section>
 
 <!-- ODK FORMS (v9.79) -->
@@ -810,7 +830,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbyzRf6yjLSRwU1wY_KvcIIGY4
 var S = { user:null, uid:'', pin:'', schools:[], reasons:[], plan:null, daily:null, now:null };
 function $(id){ return document.getElementById(id); }
 /* Calls that are safe to repeat automatically if Google returns an error page (busy server). */
-var NO_RETRY = { apiStorageSave:1, apiStrikeSet:1, apiStrikeRemove:1, apiTrkDownload:1, apiSupResolve:1, apiSupDownload:1, apiWkNoDist:1, apiWkDownload:1, apiSupVouchers:1, apiRecessDay:1, apiWhReturnType:1, apiDecide:1, apiRequestStudents:1, apiRequestChange:1, apiAllergyAdd:1, apiAllergyRemove:1, apiAllergyName:1, apiSaveOps:1, apiDropout:1, apiRequestReceived:1, apiWhMenuChange:1, apiWhMenuRemove:1, apiWhReturn:1, apiWhReturnCancel:1 };
+var NO_RETRY = { apiDstSet:1, apiStorageSave:1, apiStrikeSet:1, apiStrikeRemove:1, apiTrkDownload:1, apiSupResolve:1, apiSupDownload:1, apiWkNoDist:1, apiWkDownload:1, apiSupVouchers:1, apiRecessDay:1, apiWhReturnType:1, apiDecide:1, apiRequestStudents:1, apiRequestChange:1, apiAllergyAdd:1, apiAllergyRemove:1, apiAllergyName:1, apiSaveOps:1, apiDropout:1, apiRequestReceived:1, apiWhMenuChange:1, apiWhMenuRemove:1, apiWhReturn:1, apiWhReturnCancel:1 };
 var DEBUG = /[?&]debug=1/.test(location.search);
 function dbg(fn, srv, tot){ var d=$('dbg'); if(!d){ d=document.createElement('div'); d.id='dbg'; d.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#111;color:#0f0;font:11px monospace;padding:4px 8px;z-index:40;max-height:30vh;overflow:auto'; document.body.appendChild(d); }
   d.innerHTML='<div>'+fn+': server '+(srv/1000).toFixed(2)+' s · total '+(tot/1000).toFixed(2)+' s · Google/network '+((tot-srv)/1000).toFixed(2)+' s</div>'+d.innerHTML; }
@@ -993,6 +1013,7 @@ function applyLogin(r, uid, pin){
     /* v9.15: Warehouse tile – warehouse monitor, logistics admin and the Project Manager */
     var wh=r.user.wh; S.fix=[]; $('tDailyBadge').innerHTML='';
     $('tWh').classList.toggle('hidden', !wh);
+    $('tDst').classList.toggle('hidden', !!r.user.infoOnly || !r.user.canEnter); // v10.02
     $('tWhBadge').innerHTML = r.whPending ? '<span class="badge2">'+r.whPending+' to approve</span>' : '';
     if(hasSnack && r.user.canEnter) $('rules').innerHTML+='<br>• <b>Received from the supplier</b> = delivered – returns (it fills itself). If the supplier delivered a different number of parcels, use <b>Different number delivered?</b> in Snacks distribution – the warehouse monitor approves it. If a return is recorded after you saved, the day shows ⚠ to correct.';
     if(wh){
@@ -1143,7 +1164,7 @@ function ciDecide(id,d){
     .catch(function(e){ busy(false); show($('ciErr'),e); });
 }
 function go(v){
-  ['login','home','info','plan','daily','kitchen','hc','dash','wh','ci','odk','dtt'].forEach(function(x){ $('v-'+x).classList.toggle('hidden',x!==v); });
+  ['login','home','info','plan','daily','kitchen','hc','dash','wh','ci','odk','dtt','dst'].forEach(function(x){ $('v-'+x).classList.toggle('hidden',x!==v); });
   if(typeof dbTipOff==='function') dbTipOff();
   $('btnBack').classList.toggle('hidden', v==='login'||v==='home');
   $('btnOut').classList.toggle('hidden', v==='login');
@@ -1158,6 +1179,7 @@ function go(v){
   if(v==='ci') initCi(); // v9.53
   if(v==='odk') initOdk(); // v9.79
   if(v==='dtt') initDtt(); // v9.80
+  if(v==='dst') initDst(); // v10.02
   if(v==='home') refreshInfoBadge();
   window.scrollTo(0,0);
 }
@@ -2486,6 +2508,42 @@ function dttRender(){
   if(!h) h='<div class="card"><div class="meta">Nothing pending.</div></div>';
   if(r.unmatched&&r.unmatched.length) h+='<div class="card"><h2>Not linked to a school</h2><div class="meta">'+r.unmatched.map(function(u){ return esc(u.l)+' ×'+u.n; }).join('<br>')+'</div><div class="meta" style="margin-top:6px">These CERD codes are not in School Info or the ODK name map – tell the Project Manager.</div></div>';
   $('dttBody').innerHTML=h;
+}
+/* ---------- v10.02: School status – today only; tap AM / PM to switch Open ↔ Closed (POs, SPOs, PM) ---------- */
+var DST = { d: null };
+function initDst(){ dstLoad(); }
+function dstLoad(){
+  show($('dstErr'),'');
+  busy(true);
+  call('apiDst',S.uid,S.pin,'').then(function(r){ busy(false); DST.d=r; dstRender(); })
+    .catch(function(e){ busy(false); show($('dstErr'),String(e&&e.msg?e.msg:e)); });
+}
+function dstBtn(s,k){
+  var x=s.sh[k];
+  if(!x) return '<span class="dsb none">–</span>';
+  var closed=x.st==='closed', off=x.st==='off', lock=!DST.d.canEdit||off||(DST.d.lock&&DST.d.lock[k]);
+  return '<button class="dsb '+(off?'off':closed?'cl':'op')+'"'+(lock?' disabled':' onclick="dstTap(\''+s.id+'\',\''+k+'\')"')+'>'+k+'<small>'+(off?'Off':closed?'Closed':'Open')+'</small></button>';
+}
+function dstRender(){
+  var r=DST.d; if(!r) return;
+  var q=$('dstQ').value.trim().toLowerCase(), c={AM:0,PM:0};
+  r.schools.forEach(function(s){ ['AM','PM'].forEach(function(k){ if(s.sh[k]&&s.sh[k].st==='closed') c[k]++; }); });
+  $('dstMeta').textContent = (r.canEdit ? 'Tap a shift to close it, tap again to reopen. AM until '+r.cutoff.AM+', PM until '+r.cutoff.PM+'.' : 'View only.') +
+    '  Closed now: AM '+c.AM+' · PM '+c.PM+'.';
+  var list=r.schools.filter(function(s){ return !q || (s.name+' '+s.id+' '+s.village).toLowerCase().indexOf(q)>=0; });
+  $('dstBody').innerHTML = list.map(function(s){
+    return '<div class="dsr"><div class="dsn"><b>'+esc(s.name)+'</b><small>'+esc(s.id)+'</small></div>'+dstBtn(s,'AM')+dstBtn(s,'PM')+'</div>';
+  }).join('') || '<div class="meta">No school.</div>';
+}
+function dstTap(id,k){
+  var s=DST.d.schools.filter(function(x){ return x.id===id; })[0], x=s&&s.sh[k]; if(!x) return;
+  var st = x.st==='closed' ? 'Open' : 'Closed';
+  show($('dstErr'),'');
+  busy(true);
+  call('apiDstSet',S.uid,S.pin,DST.d.ds,[{school:id,shift:k}],st,'','').then(function(r){
+    busy(false); DST.d=r; dstRender();
+    var e=r.res&&r.res.errors; if(e&&e.length) show($('dstErr'),e.join(' · '));
+  }).catch(function(e){ busy(false); show($('dstErr'),String(e&&e.msg?e.msg:e)); });
 }
 /* ---------- v9.79: ODK forms pending (view only; the data is a MoDA snapshot refreshed by a scheduled task) ---------- */
 var ODK = { d: null };
