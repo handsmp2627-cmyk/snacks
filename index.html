@@ -2814,18 +2814,18 @@ function dbKpis(A){
     h+=dbKpi('Students reached', dbN(kp), (day?'on this day':D.sid?'highest number reached on one day':'highest number reached on one day, per school, added up')+' · '+dbPs(dbP(kp,A.st))+' of '+dbN(A.st)+' enrolled', true);
     h+=dbKpi('Coverage '+dbStat(cov), dbPs(cov), 'students reached ÷ students enrolled, on school days');
     h+=dbRgKpi(A);
-    h+=dbKpi('Orders sent '+dbStat(R.p,95,80), dbPs(R.p), repSub.replace('reported','with an order')+(dbV(T,'late')?' · '+dbV(T,'late')+' late':''));
+    h+=dbKpi('Prepared entered '+dbStat(R.p,95,80), dbPs(R.p), repSub.replace('reported','with sandwiches prepared')+(dbV(T,'late')?' · '+dbV(T,'late')+' late':''));
     if(!day) h+=dbKpi('Average reached per day', dbN(A.avg), D.sid?'students per day with sandwiches':'students per day with sandwiches, all schools added up');
     h+=dbKpi('Sandwiches distributed', dbN(dbV(T,'d')), (dbV(T,'db')?'incl. '+dbN(dbV(T,'db'))+' double portions · ':'')+'prepared '+dbN(prep)+' · ordered '+dbN(dbV(T,'o')));
     h+=dbKpi('Leftover / to helpers', dbN(dbV(T,'l')+dbV(T,'hp')), (dbV(T,'hp')?'to helpers '+dbN(dbV(T,'hp'))+' · leftover '+dbN(dbV(T,'l'))+' · ':'')+dbPs(dbP(dbV(T,'l')+dbV(T,'hp'),prep))+' of the sandwiches prepared');
-    h+=dbKpi('Confirmed by the kitchen', dbPs(dbP(conf,dbV(T,'rw'))), conf+' of '+dbV(T,'rw')+' orders'+(dbV(T,'flag')?' · '+dbV(T,'flag')+' do not add up':''));
+    h+=dbKpi('Entered by the kitchen', dbPs(dbP(conf,dbV(T,'rw'))), conf+' of '+dbV(T,'rw')+' school days'+(dbV(T,'flag')?' · '+dbV(T,'flag')+' do not add up':''));
     h+=dbKpi('Days on snacks', dbN(dbV(T,'sn')), 'nearby school days served with snacks instead of sandwiches');
   }
   return h+'</div></div>';
 }
 /* ---- trend (one chart, three views) ---- */
 function dbTrendCard(A){
-  var opts = D.mod==='snacks' ? [['qty','Parcels'],['cov','Coverage %'],['rep','Reporting %']] : [['qty','Sandwiches'],['cov','Coverage %'],['rep','Orders sent %']];
+  var opts = D.mod==='snacks' ? [['qty','Parcels'],['cov','Coverage %'],['rep','Reporting %']] : [['qty','Sandwiches'],['cov','Coverage %'],['rep','Prepared entered %']];
   return '<div class="card"><h2>'+(D.d.unit==='week'?'Week by week':'Day by day')+'</h2><div class="dchips">'+opts.map(function(o){ return '<button class="'+(D.trend===o[0]?'on':'')+'" onclick="D.trend=\''+o[0]+'\';dbRender()">'+o[1]+'</button>'; }).join('')+
     '</div><div class="chart" id="dbTrend"></div><div class="lgd" id="dbTrendL"></div></div>';
 }
@@ -2833,7 +2833,7 @@ function dbTrendCfg(A){
   var d=D.d, labels=d.buckets.map(function(k){ return dbBLabel(k); }), full=d.buckets.map(function(k){ return dbBLabel(k,true); });
   var B=A.B, cfg={ labels:labels, full:full, series:[], stacked:false, pct:false };
   if(D.trend==='cov'){ cfg.pct=true; cfg.series=[{ n:'Coverage', c:'var(--s1)', k:'line', v:B.map(function(x){ return dbCov(x); }) }]; }
-  else if(D.trend==='rep'){ cfg.pct=true; cfg.series=[{ n:D.mod==='snacks'?'Reported':'Orders sent', c:'var(--s1)', k:'line', v:B.map(function(x){ return dbRep(x).p; }) }]; }
+  else if(D.trend==='rep'){ cfg.pct=true; cfg.series=[{ n:D.mod==='snacks'?'Reported':'Prepared entered', c:'var(--s1)', k:'line', v:B.map(function(x){ return dbRep(x).p; }) }]; }
   else if(D.mod==='snacks') cfg.series=[{ n:'Distributed', c:'var(--s1)', k:'bar', v:B.map(function(x){ return dbV(x,'d'); }) }, { n:'Planned', c:'var(--s2)', k:'line', v:B.map(function(x){ return dbV(x,'p')||null; }) }];
   else { cfg.stacked=true; cfg.series=[{ n:'Distributed', c:'var(--s1)', k:'bar', v:B.map(function(x){ return dbV(x,'d'); }) }, { n:'Leftover', c:'var(--s2)', k:'bar', v:B.map(function(x){ return dbV(x,'l'); }) }]; }
   return cfg;
@@ -2854,7 +2854,7 @@ function dbByCard(list, A){
     return { k:k, l:G.l, v:v, sub: key==='sid' ? '' : G.n+' school'+(G.n>1?'s':''), st:G.st }; });
   rows.sort(function(a,b){ return (b.v==null?-1:b.v)-(a.v==null?-1:a.v); });
   var pct=D.by!=='reach', mx = pct ? 100 : Math.max.apply(null, rows.map(function(r){return r.v||0;}).concat([1]));
-  var opts=[['cov','Coverage %'],['reach','Students reached'],['rep',D.mod==='snacks'?'Reporting %':'Orders sent %']];
+  var opts=[['cov','Coverage %'],['reach','Students reached'],['rep',D.mod==='snacks'?'Reporting %':'Prepared entered %']];
   var h='<div class="card"><h2>'+title+'</h2><div class="dchips">'+opts.map(function(o){ return '<button class="'+(D.by===o[0]?'on':'')+'" onclick="D.by=\''+o[0]+'\';dbRender()">'+o[1]+'</button>'; }).join('')+'</div><div class="hb">';
   rows.forEach(function(r){
     var i=D.drill.push([key,r.k])-1, w = r.v==null ? 0 : Math.min(100, 100*r.v/mx);
