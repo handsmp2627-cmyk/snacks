@@ -211,6 +211,7 @@
   .lbtn.on{background:#2f5597;color:#fff}
   .ktab small.lft{display:block;font-size:11px;color:#2f5597}.ktab small.lft.bad{color:var(--redT);font-weight:700}
   .lbox{background:#f3f7fc;border:1px solid #d6e2f2;border-radius:10px;padding:10px}
+.kout{border-top:1px solid #e3e3e3;padding:10px 0 4px}.kout .nm small{display:block}.ktot{margin-top:8px;padding-top:8px;border-top:2px solid #ddd} /* v10.03 */
   .lhd{font-size:12px;color:#2b3a55;margin-bottom:6px}
   .lrow{display:flex;gap:8px}.lrow label{flex:1;font-size:12px;margin:0}.lrow+.lrow{margin-top:6px}
   .ktab tr.sub .lrow input{width:100%;font-size:16px;text-align:center}
@@ -395,7 +396,7 @@
     <button class="tile hidden" id="tDash" onclick="go('dash')" style="border-left-color:#2a78d6"><b>Dashboard</b><span>Snacks and kitchen figures by day, week, month or the whole programme – all schools, an area, a district, a kitchen or one school.</span></button>
     <button class="tile inf" onclick="go('info')" style="border-left-color:#548235"><b>School info <span id="tInfoBadge"></span></b><span>Students, allergies, recess time, contacts and working days. Changes go to your Project Officer for approval.</span></button>
     <button class="tile inf" onclick="go('hc')" style="border-left-color:#7030a0"><b>Headcount</b><span id="tHcText">Registration (from the school focal point) and your headcount, per grade and section.</span></button>
-    <button class="tile hidden" id="tKitchen" onclick="go('kitchen')" style="border-left-color:#c55a11"><b>Kitchen sandwiches <span id="tKBadge"></span></b><span id="tKText">Sandwiches needed per school, kitchen confirmation and the number distributed.</span></button>
+    <button class="tile hidden" id="tKitchen" onclick="go('kitchen')" style="border-left-color:#c55a11"><b>Kitchen sandwiches <span id="tKBadge"></span></b><span id="tKText">Sandwiches prepared by the kitchen, then students, double portions and leftover per school.</span></button>
     <button class="tile snk" onclick="go('plan')"><b>Weekly snack plan</b><span id="tPlan">Forecast per school, day and shift.</span></button>
     <button class="tile snk" onclick="go('daily')"><b>Snacks distribution <span id="tDailyBadge"></span></b><span id="tDaily">Received, distributed and leftovers – every day.</span></button>
     <button class="tile hidden" id="tCi" onclick="go('ci')" style="border-left-color:#0b7a75"><b>Check-in <span id="tCiBadge"></span></b><span>Arrive at and leave a school with one tap – the school QR still works the same way.</span></button>
@@ -830,7 +831,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbyzRf6yjLSRwU1wY_KvcIIGY4
 var S = { user:null, uid:'', pin:'', schools:[], reasons:[], plan:null, daily:null, now:null };
 function $(id){ return document.getElementById(id); }
 /* Calls that are safe to repeat automatically if Google returns an error page (busy server). */
-var NO_RETRY = { apiDstSet:1, apiStorageSave:1, apiStrikeSet:1, apiStrikeRemove:1, apiTrkDownload:1, apiSupResolve:1, apiSupDownload:1, apiWkNoDist:1, apiWkDownload:1, apiSupVouchers:1, apiRecessDay:1, apiWhReturnType:1, apiDecide:1, apiRequestStudents:1, apiRequestChange:1, apiAllergyAdd:1, apiAllergyRemove:1, apiAllergyName:1, apiSaveOps:1, apiDropout:1, apiRequestReceived:1, apiWhMenuChange:1, apiWhMenuRemove:1, apiWhReturn:1, apiWhReturnCancel:1 };
+var NO_RETRY = { apiKitchenPrep:1, apiKitchenOut:1, apiDstSet:1, apiStorageSave:1, apiStrikeSet:1, apiStrikeRemove:1, apiTrkDownload:1, apiSupResolve:1, apiSupDownload:1, apiWkNoDist:1, apiWkDownload:1, apiSupVouchers:1, apiRecessDay:1, apiWhReturnType:1, apiDecide:1, apiRequestStudents:1, apiRequestChange:1, apiAllergyAdd:1, apiAllergyRemove:1, apiAllergyName:1, apiSaveOps:1, apiDropout:1, apiRequestReceived:1, apiWhMenuChange:1, apiWhMenuRemove:1, apiWhReturn:1, apiWhReturnCancel:1 };
 var DEBUG = /[?&]debug=1/.test(location.search);
 function dbg(fn, srv, tot){ var d=$('dbg'); if(!d){ d=document.createElement('div'); d.id='dbg'; d.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#111;color:#0f0;font:11px monospace;padding:4px 8px;z-index:40;max-height:30vh;overflow:auto'; document.body.appendChild(d); }
   d.innerHTML='<div>'+fn+': server '+(srv/1000).toFixed(2)+' s · total '+(tot/1000).toFixed(2)+' s · Google/network '+((tot-srv)/1000).toFixed(2)+' s</div>'+d.innerHTML; }
@@ -994,8 +995,8 @@ function applyLogin(r, uid, pin){
     $('tKitchen').classList.toggle('hidden', !hasK);
     $('tDash').classList.toggle('hidden', !r.user.dash);
     kBadge();
-    var kr = hasK ? '• <b>Kitchen sandwiches</b>: send the number needed by <b>'+esc(r.kRules.am)+'</b> (AM)'+(r.kRules.shifts.indexOf('PM')>=0?' and <b>'+esc(r.kRules.pm)+'</b> (PM)':'')+'. You can correct it until the kitchen confirms.<br>'+
-      '• After the kitchen confirms, prepared = the order and total distributed = prepared. If students got extra sandwiches (up to 3 per student), sandwiches were left over (given to staff), or the kitchen prepared a different number, press <b>Double / leftover</b> next to the school – total distributed = prepared – leftover, and students reached = total distributed – double portions. Kitchen leftovers are not carried to the next day. If nothing is entered, the day counts as all distributed with no leftover. Same day applies at once; after that the Project Officer approves.' : '';
+    var kr = hasK ? '• <b>Kitchen sandwiches</b> (v10.03): send the number of sandwiches needed to the kitchen supervisor on WhatsApp. The supervisor enters the number prepared for each school and the menu.<br>'+
+      '• Area monitors then see <b>Received</b> and enter <b>students + double portions (up to 3 per student) + leftover (given to helpers) = received</b>. If a different number arrived, use <b>Different number received?</b> and write the reason. Kitchen leftovers are not carried to the next day. A day not entered counts as not reported. Entries close as for Snacks distribution; after that the Project Officer approves.' : '';
     if(!hasSnack) $('rules').innerHTML = kr + '<br>• <b>School info</b>: working days, students with allergies, student numbers and PM changes go to your Project Officer for approval.';
     else if(kr) $('rules').innerHTML += '<br>'+kr;
     $('lPin').value='';
@@ -1238,7 +1239,7 @@ function algBox(s, shifts, extra){
 var K = { shift:'' };
 function kBadge(){
   var b=S.kb||{}, t=[];
-  if(b.confirm) t.push(b.confirm+' to confirm');
+  if(b.confirm) t.push(b.confirm+' to enter'); // v10.03
   if(b.approve) t.push(b.approve+' to approve');
   $('tKBadge').innerHTML = t.length ? '<span class="badge2">'+t.join(' · ')+'</span>' : '';
 }
@@ -1249,17 +1250,15 @@ function loadKitchen(){
     function(r){ S.k=r; K.shift=r.shift; renderKitchen(); }, function(e){ show($('kErr'),e); });
 }
 function kSetShift(sh){ K.shift=sh; show($('kOk'),''); loadKitchen(); }
-function kChip(row){
-  if(row.onSnacks && row.ordered===null) return '<span class="st n">On snacks – no sandwiches needed</span>';
-  if(!row.confirmed){
-    if(row.ordered===null) return row.works ? '<span class="st y">Not sent</span>' : '<span class="st n">No school today</span>';
-    return '<span class="st '+(row.late?'y':'g')+'">Sent '+esc(row.orderedAt)+(row.late?' · late':'')+'</span>';
-  }
-  if(row.pending) return '<span class="st y">Pending approval</span>';
-  var h='';
-  if(row.flag) h+='<span class="st r">Does not add up</span>';
-  if(row.status==='Changed') h+='<span class="st a">Changed</span>';
-  if(row.status==='Approved') h+='<span class="st g">Approved</span>';
+function kChip(x){ // v10.03
+  if(x.onSnacks && x.ordered===null) return '<span class="st n">On snacks – no sandwiches needed</span>';
+  if(!x.confirmed) return x.works ? '<span class="st y">Kitchen has not entered the number yet</span>' : '<span class="st n">No school today</span>';
+  if(x.pending) return '<span class="st y">Pending approval</span>';
+  if(x.dist===null) return '<span class="st y">Not reported</span>';
+  var h='<span class="st g">Reported</span>';
+  if(x.prep!=null && x.prep!==x.ordered) h+=' <span class="st a">Received '+x.prep+' · kitchen '+x.ordered+'</span>';
+  if(x.flag) h+=' <span class="st r">Does not add up</span>';
+  if(x.status==='Approved') h+=' <span class="st g">Approved</span>';
   return h;
 }
 /* v9.37: changes waiting for this user's approval, on any day – listed at the top so the badge can always be found */
@@ -1275,79 +1274,79 @@ function kGo(ds,sh){
   var sel=$('kDate'); if(![].some.call(sel.options,function(o){ return o.value===ds; })){ var op=document.createElement('option'); op.value=ds; op.textContent=ds; sel.appendChild(op); }
   sel.value=ds; K.shift=sh; show($('kOk'),''); loadKitchen(); window.scrollTo(0,0);
 }
+/* v10.03 (9 Dec 2026): the kitchen supervisor enters the sandwiches prepared per school (the number the monitor sent on WhatsApp) and the menu;
+   the area monitor sees Received and enters students + double portions + leftover (to helpers) = received, as in Snacks distribution. */
 function renderKitchen(){
   var r=S.k;
   $('kDate').innerHTML=r.dates.map(function(d){return '<option value="'+d.value+'">'+esc(d.label)+'</option>';}).join('');
   $('kDate').value=r.ds;
-  $('kSeg').innerHTML=r.shifts.map(function(sh){ return '<button class="'+(sh===r.shift?'on':'')+'" onclick="kSetShift(\''+sh+'\')">'+sh+'<small>orders close '+(sh==='AM'?S.kRules.am:S.kRules.pm)+'</small></button>'; }).join('');
+  $('kSeg').innerHTML=r.shifts.map(function(sh){ return '<button class="'+(sh===r.shift?'on':'')+'" onclick="kSetShift(\''+sh+'\')">'+sh+'</button>'; }).join('');
   $('kSeg').classList.toggle('hidden', r.shifts.length<2);
-  var ban='';
-  if(r.isToday) ban = r.closed ? '<div class="warn">'+r.shift+' orders closed at <b>'+esc(r.cutoff)+'</b>. Orders sent now are marked late.</div>'
-                               : '<div class="warn">⏱ '+r.shift+' orders close at <b>'+esc(r.cutoff)+'</b>.</div>';
-  else ban = '<div class="info">'+esc(r.label)+' – past day. A leftover entered now goes to the Project Officer for approval.</div>';
-  ban=kApprovalsHtml(r)+ban; // v9.37
-  $('kBanner').innerHTML=ban;
+  var ban = r.outOpen ? '<div class="info">'+esc(r.label)+' · '+r.shift+' – monitors can enter the distribution until <b>'+esc(String(r.outUntil||'').substr(11))+'</b>'+(String(r.outUntil||'').substr(0,10)!==r.ds?' the next day':'')+'. After that, changes go to the Project Officer for approval.</div>'
+                      : '<div class="info">'+esc(r.label)+' · '+r.shift+' – closed. A distribution entered now goes to the Project Officer for approval.</div>';
+  $('kBanner').innerHTML=kApprovalsHtml(r)+ban;
   if(!r.kitchens.length){ $('kBody').innerHTML='<div class="card"><div class="meta">No kitchen schools are assigned to you.</div></div>'; return; }
-  var conf=0;
+  var todo=0;
   $('kBody').innerHTML=r.kitchens.map(function(k){
-    if(k.canConfirm && r.isToday) conf+=k.waiting;
-    var anyConf=k.rows.some(function(x){return x.confirmed;});
-    var tO0=0,tD0=0; k.rows.forEach(function(x){ if(x.ordered!==null) tO0+=kPrepOf(x); if(x.confirmed&&x.dist!==null) tD0+=x.dist; });
-    var act = (k.canConfirm && r.isToday && k.waiting) || k.rows.some(function(x){return x.canDecide;});
+    var tP=0,tS=0,tB=0,tL=0,nR=0,nW=0;
+    k.rows.forEach(function(x){ if(x.confirmed){ tP+=x.ordered||0; if(x.dist!==null){ tS+=x.dist-(x.dbl||0); tB+=x.dbl||0; tL+=(x.left||0)+(x.helpers||0); nR++; } } if(x.works&&!x.onSnacks) nW++;
+      if(r.isToday && !r.overview){ if(k.canConfirm && x.works && !x.onSnacks && !x.confirmed) todo++; else if(x.canDist && x.confirmed && x.dist===null && !x.pending) todo++; } });
+    var act = k.rows.some(function(x){return x.canDecide;}) || (k.canConfirm && k.rows.some(function(x){return x.works&&!x.confirmed&&!x.onSnacks;}));
     var fold = r.overview && r.kitchens.length>1;
-    var h=(fold?'<details class="card kcard"'+(act?' open':'')+'><summary><b>'+esc(k.name)+'</b><br><span class="meta">'+
-        (k.confirmed?'✓ confirmed '+esc(k.confirmed.at):(k.waiting?k.waiting+' order(s) waiting':'no orders yet'))+(k.confirmed?' · prepared '+tO0+' · distributed '+tD0:' · ordered '+tO0)+
-        (k.rows.some(function(x){return x.pending;})?' · <span class="st y">change to approve</span>':'')+'</span></summary>':'<div class="card kcard">')+
-      (fold?'':'<h3>'+esc(k.name)+'</h3>')+'<div class="meta">Kitchen'+(k.ks?' · supervisor '+esc(k.ks):'')+' · '+
-      (k.confirmed?'<span class="st g">✓ Confirmed '+esc(k.confirmed.at)+' by '+esc(k.confirmed.by)+'</span>':'<span class="st y">Not confirmed yet</span>')+
-      (k.menu?' <span class="st n">'+esc(k.menu)+'</span>':'')+'</div>';
+    var sum = (tP?'prepared '+tP.toLocaleString():'nothing prepared yet')+(tP?' · reported '+nR+' of '+k.rows.filter(function(x){return x.confirmed;}).length:'');
+    var h=(fold?'<details class="card kcard"'+(act?' open':'')+'><summary><b>'+esc(k.name)+'</b><br><span class="meta">'+sum+(k.rows.some(function(x){return x.pending;})?' · <span class="st y">change to approve</span>':'')+'</span></summary>':'<div class="card kcard">')+
+      (fold?'':'<h3>'+esc(k.name)+'</h3>')+'<div class="meta">Kitchen'+(k.ks?' · supervisor '+esc(k.ks):'')+(k.menu?' <span class="st n">'+esc(String(k.menu).replace(/^Day \d+ – /,''))+'</span>':'')+'</div>';
     h+='<div id="ka_'+k.id+'">'+kAltHtml(k)+'</div>';
-    if(k.confirmed && k.waiting) h+='<div class="warn">'+k.waiting+' order'+(k.waiting>1?'s':'')+' came in after the kitchen confirmed'+(k.canConfirm?' – confirm again below.':'.')+'</div>';
-    h+='<table class="ktab"><tr><th>School</th><th>'+(anyConf?'Prepared':'Ordered')+'</th>'+(anyConf?'<th>Total distributed</th>':'')+'</tr>';
-    var tO=0,tD=0,tL=0;
-    k.rows.forEach(function(x){
-      var sub=(x.type==='Kitchen'?'Kitchen school · ':'')+'enrolled '+x.students+(x.type!=='Kitchen'&&x.monitor&&x.monitor!==S.user.name?' · '+esc(x.monitor):'')+
-        (x.rec&&x.rec.time?' · recess '+(x.rec.changed?'<b class="overt">'+esc(x.rec.time)+'</b> (changed today – usually '+esc(x.rec.std||'–')+')':esc(x.rec.time)):''); // v9.41
-      var pv = kPrepOf(x), oOver = x.ordered!==null && pv>x.students, dOver = x.dist!==null && x.dist-(x.dbl||0)>x.students;
-      var oc = x.canOrder ? '<input type="number" inputmode="numeric" min="0" id="ko_'+x.id+'" data-st="'+x.students+'" class="'+(oOver?'over':x.late?'late':'')+'" value="'+(x.ordered===null?'':x.ordered)+'" placeholder="–" oninput="kOver(this)">'
-                          : (x.ordered===null?'–':(oOver?'<b class="overt">'+pv+'</b>':pv)+(x.confirmed&&pv!==x.ordered?'<small class="lft">ordered '+x.ordered+'</small>':''));
-      var dc='';
-      if(anyConf){
-        if(!x.confirmed) dc = x.ordered===null?'':'<span class="mini">waiting</span>';
-        else { dc='<b'+(dOver?' class="overt"':'')+'>'+x.dist+'</b>'+(x.dist!=null?'<small class="lft">'+(x.dist-(x.dbl||0))+' students + '+(x.dbl||0)+' double</small>':'')+(x.left!==null?'<small class="lft'+(x.flag?' bad':'')+'">+'+(x.left+(x.helpers||0))+' left</small>':'');
-          if(x.canDist) dc+='<button class="lbtn" id="kb_'+x.id+'" onclick="kLeft(\''+x.id+'\')">Double / leftover</button>'; }
-      }
-      if(x.ordered!==null) tO+=pv; if(x.confirmed&&x.dist!==null) tD+=x.dist; if(x.confirmed&&(x.left||x.helpers)) tL+=(x.left||0)+(x.helpers||0);
-      h+='<tr class="'+(x.works&&x.ordered===null?'miss':'')+'"><td class="nm">'+esc(x.name)+'<small>'+sub+'</small><small>'+kChip(x)+'</small>'+(x.alg&&x.alg.list.length&&!x.onSnacks?'<small class="algs">⚠ '+algList(x.alg)+(x.alg.multi?' · <span class="multi">'+x.alg.multi+' with 2+ allergies</span>':'')+'</small>':'')+(x.algStu&&x.algStu.length&&!x.onSnacks?'<small class="algn">'+x.algStu.map(function(a){ return (a.multi?'⚠ ':'')+(a.name?'<b dir="auto">'+esc(a.name)+'</b>':'<i>name not entered</i>')+' ('+esc(a.grade||'?')+') '+esc(a.alg.join(' + ')); }).join('<br>')+'</small>':'')+'<small class="overmsg'+(oOver||dOver?'':' hidden')+'" id="kw_'+x.id+'">Above enrolment ('+x.students+')</small></td><td>'+oc+'</td>'+(anyConf?'<td>'+dc+'</td>':'')+'</tr>';
-      if(x.canDist) h+='<tr class="sub hidden" id="ks_'+x.id+'"><td colspan="3"><div class="lbox"><div class="lhd">Ordered <b>'+x.ordered+'</b>. Change prepared only if the kitchen prepared a different number. Total distributed = prepared – leftover = students reached + double portions.</div>'+
-        '<div class="lrow"><label>Prepared<input type="number" inputmode="numeric" min="0" id="kp_'+x.id+'" value="'+pv+'" oninput="kLeftCheck(\''+x.id+'\')"></label>'+
-        '<label>+ Double portions<input type="number" inputmode="numeric" min="0" id="kdb_'+x.id+'" value="'+(x.dbl||'')+'" placeholder="0" oninput="kLeftCheck(\''+x.id+'\')"></label></div>'+
-        '<div class="lrow"><label>Leftover<input type="number" inputmode="numeric" min="0" id="kl_'+x.id+'" value="'+(x.left!==null?x.left+(x.helpers||0):'')+'" placeholder="0" oninput="kLeftCheck(\''+x.id+'\')"></label><label></label></div>'+
-        '<div class="lchk" id="kc_'+x.id+'"></div><input id="kn_'+x.id+'" placeholder="Note (optional)">'+
-        '<div class="act"><button class="btn" onclick="kSaveLeft(\''+x.id+'\')">Save</button><button class="btn sec" onclick="kLeft(\''+x.id+'\')">Cancel</button></div></div></td></tr>';
-      if(x.pending) h+='<tr class="sub"><td colspan="'+(anyConf?3:2)+'"><div class="req">Requested by '+esc(x.pending.by)+': <b>'+(x.pending.prep!=null?'prepared '+x.pending.prep+' · ':'')+'distributed '+x.pending.value+(x.pending.dbl?' (incl. '+x.pending.dbl+' double)':'')+(x.pending.left!==null?' · leftover '+(x.pending.left+(x.pending.helpers||0)):'')+'</b> (ordered '+x.ordered+')'+(x.pending.reason?' · '+esc(x.pending.reason):'')+
-        (x.canDecide?'<div class="act"><button class="btn ok2" onclick="kDecide(\''+x.id+'\',\'Approved\')">Approve</button><button class="btn no" onclick="kDecide(\''+x.id+'\',\'Rejected\')">Reject</button></div>':' – waiting for approval.')+'</div></td></tr>';
-    });
-    var tB=0; k.rows.forEach(function(x){ if(x.confirmed&&x.dist!==null) tB+=x.dbl||0; });
-    h+='<tr class="tot"><td style="text-align:left">Total</td><td>'+tO.toLocaleString()+'</td>'+(anyConf?'<td>'+tD.toLocaleString()+'<small class="lft">'+(tD-tB).toLocaleString()+' students + '+tB+' double</small>'+(tL?'<small class="lft">+'+tL+' left</small>':'')+'</td>':'')+'</tr></table>';
-    var canSend=k.rows.some(function(x){return x.canOrder && !(k.canConfirm && x.id===k.id);});
-    if(canSend) h+='<button class="btn'+(k.canConfirm?' sec':'')+'" onclick="kSend(\''+k.id+'\')">Send to kitchen</button>';
-    if(k.canConfirm && (!k.confirmed || k.waiting || k.rows.some(function(x){return x.canOrder;}))){
-      if(r.sand){ // v7.7: sandwich and fruit / vegetable chosen separately
-        var cur=String(k.menu||'').replace(/^Day \d+ – /,'').split(' + ');
-        var opt=function(list,sel){ return list.map(function(x){return '<option'+(x===sel?' selected':'')+'>'+esc(x)+'</option>';}).join(''); };
-        h+='<div class="row2"><div><label for="kms_'+k.id+'">Sandwich</label><select id="kms_'+k.id+'" onchange="kAltUpd(\''+k.id+'\')"><option value="">Choose</option>'+opt(r.sand,cur[0])+'</select></div>'+
-           '<div><label for="kmf_'+k.id+'">Fruit / vegetable</label><select id="kmf_'+k.id+'" onchange="kAltUpd(\''+k.id+'\')"><option value="">Choose</option>'+opt(r.fv,cur[1])+'</select></div></div>';
-      } else {
-        var mopt=r.menus.map(function(x){return '<option'+(x===k.menu?' selected':'')+'>'+esc(x)+'</option>';}).join('');
-        h+='<label for="km_'+k.id+'">Menu of the day</label><select id="km_'+k.id+'"><option value="">Choose the menu</option>'+mopt+'</select>';
-      }
-      h+=
-         '<button class="btn" onclick="kConfirm(\''+k.id+'\')">'+(k.confirmed?'Confirm again':'Confirm order')+'</button>';
+    /* kitchen supervisor (and PO / SPO / PM): sandwiches prepared + menu */
+    if(k.canConfirm){
+      var cur=String(k.menu||'').replace(/^Day \d+ – /,'').split(' + ');
+      var opt=function(list,sel){ return list.map(function(x){return '<option'+(x===sel?' selected':'')+'>'+esc(x)+'</option>';}).join(''); };
+      var prow=k.rows.filter(function(x){ return !x.onSnacks && (x.works || x.ordered!==null); });
+      h+='<div class="lbox"><div class="lhd"><b>Sandwiches prepared</b> – the number each area monitor sent you. Saved numbers show as Received to the monitor.</div>'+
+        '<div class="row2"><div><label for="kms_'+k.id+'">Sandwich</label><select id="kms_'+k.id+'" onchange="kAltUpd(\''+k.id+'\')"><option value="">Choose</option>'+opt(r.sand,cur[0])+'</select></div>'+
+        '<div><label for="kmf_'+k.id+'">Fruit / vegetable</label><select id="kmf_'+k.id+'" onchange="kAltUpd(\''+k.id+'\')"><option value="">Choose</option>'+opt(r.fv,cur[1])+'</select></div></div>'+
+        '<table class="ktab"><tr><th>School</th><th>Prepared</th></tr>'+(prow.length?prow.map(function(x){
+          var lock=(x.dist!==null||x.pending)&&!r.overview;
+          return '<tr><td class="nm" dir="auto">'+esc(x.name)+'<small>'+(x.type==='Kitchen'?'Kitchen school · ':'')+'enrolled '+x.students+(x.monitor&&x.type!=='Kitchen'?' · '+esc(x.monitor):'')+'</small>'+(lock?'<small class="lft">reported by the monitor</small>':'')+'</td><td>'+
+            (lock?'<b>'+x.ordered+'</b>':'<input type="number" inputmode="numeric" min="0" id="kq_'+x.id+'" value="'+(x.ordered===null?'':x.ordered)+'" placeholder="–" oninput="$(\'kw_'+x.id+'\').classList.toggle(\'hidden\',!(+this.value>'+x.students+'))">')+'</td></tr>'+
+            '<tr class="sub hidden" id="kw_'+x.id+'"><td colspan="2"><small class="overmsg">Above enrolment ('+x.students+')</small></td></tr>';
+        }).join(''):'<tr><td colspan="2" class="meta">No school working today.</td></tr>')+'</table>'+
+        (prow.length?'<div class="act"><button class="btn" onclick="kSavePrep(\''+k.id+'\')">Save prepared</button></div>':'')+'</div>';
     }
+    /* area monitor (and PO / SPO / PM): where the sandwiches went */
+    var orow=k.rows.filter(function(x){ return x.canDist || x.confirmed || (!k.canConfirm && (x.works||x.onSnacks)); });
+    orow.forEach(function(x){
+      var sub=(x.type==='Kitchen'?'Kitchen school · ':'')+'enrolled '+x.students+(x.type!=='Kitchen'&&x.monitor&&x.monitor!==S.user.name?' · '+esc(x.monitor):'')+
+        (x.rec&&x.rec.time?' · recess '+(x.rec.changed?'<b class="overt">'+esc(x.rec.time)+'</b> (changed today – usually '+esc(x.rec.std||'–')+')':esc(x.rec.time)):'');
+      h+='<div class="kout"><div class="nm" dir="auto"><b>'+esc(x.name)+'</b><small>'+sub+'</small><small>'+kChip(x)+'</small>'+
+        (x.alg&&x.alg.list.length&&!x.onSnacks?'<small class="algs">⚠ '+algList(x.alg)+(x.alg.multi?' · <span class="multi">'+x.alg.multi+' with 2+ allergies</span>':'')+'</small>':'')+
+        (x.algStu&&x.algStu.length&&!x.onSnacks?'<small class="algn">'+x.algStu.map(function(a){ return (a.multi?'⚠ ':'')+(a.name?'<b dir="auto">'+esc(a.name)+'</b>':'<i>name not entered</i>')+' ('+esc(a.grade||'?')+') '+esc(a.alg.join(' + ')); }).join('<br>')+'</small>':'')+'</div>';
+      if(x.confirmed){
+        var rv=x.prep!=null?x.prep:x.ordered, diff=rv!==x.ordered;
+        var st=x.dist!==null?x.dist-(x.dbl||0):'', db=x.dist!==null?(x.dbl||0):'', lf=x.dist!==null?(x.left||0)+(x.helpers||0):'';
+        if(x.canDist){
+          h+='<div class="lbox"><div class="lhd">Received from the kitchen <b id="krv_'+x.id+'">'+x.ordered+'</b>. Students + double portions + leftover (given to helpers) = received.</div>'+
+            '<div class="lrow"><label>Students<input type="number" inputmode="numeric" min="0" id="kst_'+x.id+'" value="'+st+'" placeholder="–" oninput="kOutCheck(\''+x.id+'\')"></label>'+
+            '<label>+ Double portions<input type="number" inputmode="numeric" min="0" id="kdb_'+x.id+'" value="'+db+'" placeholder="0" oninput="kOutCheck(\''+x.id+'\')"></label></div>'+
+            '<div class="lrow"><label>+ Leftover (to helpers)<input type="number" inputmode="numeric" min="0" id="kl_'+x.id+'" value="'+lf+'" placeholder="0" oninput="kOutCheck(\''+x.id+'\')"></label><label></label></div>'+
+            '<a href="#" id="kra_'+x.id+'" class="mini'+(diff?' hidden':'')+'" onclick="kRecv(\''+x.id+'\');return false;">Different number received?</a>'+
+            '<div class="lrow'+(diff?'':' hidden')+'" id="krb_'+x.id+'"><label>Received<input type="number" inputmode="numeric" min="0" id="kp_'+x.id+'" value="'+(diff?rv:'')+'" placeholder="'+x.ordered+'" oninput="kOutCheck(\''+x.id+'\')"></label>'+
+            '<label>Reason<input id="kn_'+x.id+'" value="'+esc(diff?(x.reason||''):'')+'" placeholder="Why it differs"></label></div>'+
+            '<div class="lchk" id="kc_'+x.id+'"></div><small class="overmsg hidden" id="kx_'+x.id+'">Students above enrolment ('+x.students+')</small>'+
+            '<div class="act"><button class="btn" onclick="kSaveOut(\''+x.id+'\')">'+(x.dist===null?'Save':'Save changes')+'</button></div></div>';
+        } else if(x.dist!==null){
+          h+='<div class="meta">Received <b>'+rv+'</b>'+(diff?' (kitchen '+x.ordered+')':'')+' · students <b>'+st+'</b> · double portions '+db+' · leftover '+lf+'</div>';
+        } else h+='<div class="meta">Prepared by the kitchen <b>'+x.ordered+'</b> – waiting for the area monitor.</div>';
+      }
+      if(x.pending) h+='<div class="req">Requested by '+esc(x.pending.by)+': <b>'+(x.pending.prep!=null?'received '+x.pending.prep+' · ':'')+'students '+(x.pending.value-(x.pending.dbl||0))+' · double '+(x.pending.dbl||0)+(x.pending.left!==null?' · leftover '+(x.pending.left+(x.pending.helpers||0)):'')+'</b> (kitchen '+x.ordered+')'+(x.pending.reason?' · '+esc(x.pending.reason):'')+
+        (x.canDecide?'<div class="act"><button class="btn ok2" onclick="kDecide(\''+x.id+'\',\'Approved\')">Approve</button><button class="btn no" onclick="kDecide(\''+x.id+'\',\'Rejected\')">Reject</button></div>':' – waiting for approval.')+'</div>';
+      h+='</div>';
+    });
+    h+='<div class="meta ktot"><b>Total</b> · prepared '+tP.toLocaleString()+' · students '+tS.toLocaleString()+' + double '+tB+' · leftover '+tL+(nR<k.rows.filter(function(x){return x.confirmed;}).length?' · <span class="st y">'+(k.rows.filter(function(x){return x.confirmed;}).length-nR)+' not reported</span>':'')+'</div>';
     return h+(fold?'</details>':'</div>');
   }).join('');
-  if(r.isToday && S.kb){ S.kb.confirm=conf; kBadge(); }
+  r.kitchens.forEach(function(k){ k.rows.forEach(function(x){ if(x.canDist && x.confirmed && $('kc_'+x.id)) kOutCheck(x.id); }); });
+  if(r.isToday && S.kb && !r.overview){ S.kb.confirm=todo; kBadge(); }
 }
 /* Allergies against the menu (v7.8): alternatives the kitchen should prepare, per school */
 function kMenuAlg(k){
@@ -1376,7 +1375,7 @@ function kAltHtml(k){
     rows.push('<li><b dir="auto">'+esc(x.name)+'</b> – '+bits.join(' · ')+'</li>');
   });
   if(!rows.length) return '<div class="algbox">✓ '+esc(ma.name)+': no allergy reported against this menu for these schools.</div>';
-  return '<div class="algbox">⚠ <b>Allergies – '+esc(ma.name)+'</b>: prepare about <b>'+ts+'</b> alternative sandwich'+(ts===1?'':'es')+' and <b>'+tf+'</b> alternative fruit/veg (included in the numbers ordered).<ul class="alt">'+rows.join('')+'</ul>'+
+  return '<div class="algbox">⚠ <b>Allergies – '+esc(ma.name)+'</b>: prepare about <b>'+ts+'</b> alternative sandwich'+(ts===1?'':'es')+' and <b>'+tf+'</b> alternative fruit/veg (included in the numbers prepared).<ul class="alt">'+rows.join('')+'</ul>'+
     '<div class="mini">Counts per school from the allergy forms. "Up to" = a student can have more than one allergy.</div></div>';
 }
 function kAltUpd(kid){ var k=S.k.kitchens.filter(function(x){return x.id===kid;})[0]; if(k && $('ka_'+kid)) $('ka_'+kid).innerHTML=kAltHtml(k); }
@@ -1443,6 +1442,44 @@ function kConfirm(kid){
   (others.length ? call('apiKitchenOrder',S.uid,S.pin,S.k.ds,S.k.shift,others) : Promise.resolve())
     .then(function(){ return call('apiKitchenConfirm',S.uid,S.pin,kid,S.k.ds,S.k.shift,menu,own); })
     .then(function(r){ kDone('Order confirmed ('+r.confirmed+' school'+(r.confirmed===1?'':'s')+'). Prepared and distributed now equal the order – use Double / leftover if that changes.'); }).catch(kFail);
+}
+/* v10.03 */
+function kRecv(id){ $('krb_'+id).classList.remove('hidden'); $('kra_'+id).classList.add('hidden'); $('kp_'+id).focus(); kOutCheck(id); }
+function kOutVals(id){
+  var x=kRow(id), pe=$('kp_'+id), open=pe && !$('krb_'+id).classList.contains('hidden') && pe.value!=='';
+  return { x:x, recv: open ? +pe.value : x.ordered, recvRaw: open ? pe.value : '', st:$('kst_'+id).value, db:+($('kdb_'+id).value||0), l:+($('kl_'+id).value||0), note:$('kn_'+id)?$('kn_'+id).value.trim():'' };
+}
+function kOutCheck(id){
+  var v=kOutVals(id), c=$('kc_'+id), x=v.x;
+  if($('krv_'+id)) $('krv_'+id).textContent = v.recv!==x.ordered ? v.recv+' (kitchen '+x.ordered+')' : x.ordered;
+  if(v.st===''){ c.className='lchk'; c.textContent='Enter the students first.'; $('kx_'+id).classList.add('hidden'); return false; }
+  var st=+v.st, tot=st+v.db+v.l;
+  $('kx_'+id).classList.toggle('hidden', !(st>x.students));
+  if(v.db>2*st){ c.className='lchk bad'; c.textContent='⚠ Double portions ('+v.db+') cannot be more than twice the students ('+st+') – up to 3 per student.'; return false; }
+  if(tot!==v.recv){ c.className='lchk bad'; c.textContent='⚠ Students '+st+' + double '+v.db+' + leftover '+v.l+' = '+tot+' – received is '+v.recv+' ('+(tot>v.recv?(tot-v.recv)+' too many':(v.recv-tot)+' missing')+').'; return false; }
+  if(v.recv!==x.ordered && !v.note){ c.className='lchk bad'; c.textContent='⚠ Received '+v.recv+' is not what the kitchen prepared ('+x.ordered+') – write the reason.'; return false; }
+  c.className='lchk good'; c.textContent='✓ '+st+' + '+v.db+' + '+v.l+' = '+v.recv+' received'; return true;
+}
+function kSaveOut(id){
+  show($('kOk'),''); show($('kErr'),'');
+  var v=kOutVals(id);
+  if(!kOutCheck(id)){ show($('kErr'),v.x.name+': '+$('kc_'+id).textContent.replace(/^⚠ /,'')); window.scrollTo(0,0); return; }
+  busy(true);
+  call('apiKitchenOut',S.uid,S.pin,S.k.ds,S.k.shift,[{id:id, st:v.st, dbl:v.db, left:v.l, recv:v.recvRaw, note:v.note}]).then(function(r){
+    kDone(r.pending ? 'Sent to your Project Officer for approval.' : r.saved ? 'Saved.' : 'Nothing changed.');
+  }).catch(kFail);
+}
+function kSavePrep(kid){
+  show($('kOk'),''); show($('kErr'),'');
+  var sw=$('kms_'+kid).value, fv=$('kmf_'+kid).value;
+  if(!sw||!fv){ show($('kErr'),'Choose the sandwich and the fruit / vegetable of the day.'); window.scrollTo(0,0); return; }
+  var e=kRows(kid).filter(function(x){ return $('kq_'+x.id) && $('kq_'+x.id).value!==''; }).map(function(x){ return {id:x.id, qty:$('kq_'+x.id).value}; });
+  var k=S.k.kitchens.filter(function(q){return q.id===kid;})[0];
+  if(!e.length && !k.rows.some(function(x){return x.confirmed;})){ show($('kErr'),'Enter the number of sandwiches prepared first.'); window.scrollTo(0,0); return; }
+  busy(true);
+  call('apiKitchenPrep',S.uid,S.pin,kid,S.k.ds,S.k.shift,sw+' + '+fv,e).then(function(r){
+    kDone(r.saved ? 'Saved for '+r.saved+' school'+(r.saved===1?'':'s')+'. The area monitors can now enter the distribution.' : r.menu ? 'Menu saved.' : 'Nothing changed.');
+  }).catch(kFail);
 }
 function kDecide(id, d){
   busy(true);
