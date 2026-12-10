@@ -1301,7 +1301,7 @@ function renderKitchen(){
     if(k.canConfirm){
       var cur=String(k.menu||'').replace(/^Day \d+ – /,'').split(' + ');
       var opt=function(list,sel){ return list.map(function(x){return '<option'+(x===sel?' selected':'')+'>'+esc(x)+'</option>';}).join(''); };
-      var prow=k.rows.filter(function(x){ return !x.onSnacks && (x.works || x.ordered!==null); });
+      var prow=k.rows.filter(function(x){ return !x.onSnacks && (x.works || x.ordered!==null) && !kComb(k,x); }); // v10.07
       h+='<div class="lbox"><div class="lhd"><b>Sandwiches prepared</b> – the number each area monitor sent you. Saved numbers show as Received to the monitor.</div>'+
         '<div class="row2"><div><label for="kms_'+k.id+'">Sandwich</label><select id="kms_'+k.id+'" onchange="kAltUpd(\''+k.id+'\')"><option value="">Choose</option>'+opt(r.sand,cur[0])+'</select></div>'+
         '<div><label for="kmf_'+k.id+'">Fruit / vegetable</label><select id="kmf_'+k.id+'" onchange="kAltUpd(\''+k.id+'\')"><option value="">Choose</option>'+opt(r.fv,cur[1])+'</select></div></div>'+
@@ -1310,7 +1310,7 @@ function renderKitchen(){
           return '<tr><td class="nm" dir="auto">'+esc(x.name)+'<small>'+(x.type==='Kitchen'?'Kitchen school · ':'')+'enrolled '+x.students+(x.monitor&&x.type!=='Kitchen'?' · '+esc(x.monitor):'')+'</small>'+(lock?'<small class="lft">reported by the monitor</small>':'')+'</td><td>'+
             (lock?'<b>'+x.ordered+'</b>':'<input type="number" inputmode="numeric" min="0" id="kq_'+x.id+'" value="'+(x.ordered===null?'':x.ordered)+'" placeholder="–" oninput="$(\'kw_'+x.id+'\').classList.toggle(\'hidden\',!(+this.value>'+x.students+'))">')+'</td></tr>'+
             '<tr class="sub hidden" id="kw_'+x.id+'"><td colspan="2"><small class="overmsg">Above enrolment ('+x.students+')</small></td></tr>';
-        }).join(''):'<tr><td colspan="2" class="meta">No school working today.</td></tr>')+'</table>'+
+        }).join(''):'<tr><td colspan="2" class="meta">'+(k.rows.some(function(x){return kComb(k,x);})?'Choose the menu, then enter the numbers below.':'No school working today.')+'</td></tr>')+'</table>'+
         (prow.length?'<div class="act"><button class="btn" onclick="kSavePrep(\''+k.id+'\')">Save prepared</button></div>':'')+'</div>';
     }
     /* area monitor (and PO / SPO / PM): where the sandwiches went */
@@ -1321,7 +1321,16 @@ function renderKitchen(){
       h+='<div class="kout"><div class="nm" dir="auto"><b>'+esc(x.name)+'</b><small>'+sub+'</small><small>'+kChip(x)+'</small>'+
         (x.alg&&x.alg.list.length&&!x.onSnacks?'<small class="algs">⚠ '+algList(x.alg)+(x.alg.multi?' · <span class="multi">'+x.alg.multi+' with 2+ allergies</span>':'')+'</small>':'')+
         (x.algStu&&x.algStu.length&&!x.onSnacks?'<small class="algn">'+x.algStu.map(function(a){ return (a.multi?'⚠ ':'')+(a.name?'<b dir="auto">'+esc(a.name)+'</b>':'<i>name not entered</i>')+' ('+esc(a.grade||'?')+') '+esc(a.alg.join(' + ')); }).join('<br>')+'</small>':'')+'</div>';
-      if(x.confirmed){
+      if(kComb(k,x) && (x.works||x.confirmed)){ // v10.07: no kitchen supervisor – one form
+        var cs=x.dist!==null?x.dist-(x.dbl||0):'', cd=x.dist!==null?(x.dbl||0):'', cl=x.dist!==null?(x.left||0)+(x.helpers||0):'';
+        h+='<div class="lbox"><div class="lhd">Sandwiches prepared and where they went: students + double portions + leftover (given to helpers) = prepared.</div>'+
+          '<div class="lrow"><label>Prepared<input type="number" inputmode="numeric" min="0" id="kq_'+x.id+'" value="'+(x.ordered===null?'':x.ordered)+'" placeholder="–" oninput="kCombCheck(\''+x.id+'\')"></label>'+
+          '<label>Students<input type="number" inputmode="numeric" min="0" id="kst_'+x.id+'" value="'+cs+'" placeholder="–" oninput="kCombCheck(\''+x.id+'\')"></label></div>'+
+          '<div class="lrow"><label>+ Double portions<input type="number" inputmode="numeric" min="0" id="kdb_'+x.id+'" value="'+cd+'" placeholder="0" oninput="kCombCheck(\''+x.id+'\')"></label>'+
+          '<label>+ Leftover (to helpers)<input type="number" inputmode="numeric" min="0" id="kl_'+x.id+'" value="'+cl+'" placeholder="0" oninput="kCombCheck(\''+x.id+'\')"></label></div>'+
+          '<div class="lchk" id="kc_'+x.id+'"></div><small class="overmsg hidden" id="kx_'+x.id+'">Students above enrolment ('+x.students+')</small>'+
+          '<div class="act"><button class="btn" onclick="kSaveComb(\''+k.id+'\',\''+x.id+'\')">'+(x.dist===null?'Save':'Save changes')+'</button></div></div>';
+      } else if(x.confirmed){
         var rv=x.prep!=null?x.prep:x.ordered, diff=rv!==x.ordered;
         var st=x.dist!==null?x.dist-(x.dbl||0):'', db=x.dist!==null?(x.dbl||0):'', lf=x.dist!==null?(x.left||0)+(x.helpers||0):'';
         if(x.canDist){
@@ -1345,7 +1354,7 @@ function renderKitchen(){
     h+='<div class="meta ktot"><b>Total</b> · prepared '+tP.toLocaleString()+' · students '+tS.toLocaleString()+' + double '+tB+' · leftover '+tL+(nR<k.rows.filter(function(x){return x.confirmed;}).length?' · <span class="st y">'+(k.rows.filter(function(x){return x.confirmed;}).length-nR)+' not reported</span>':'')+'</div>';
     return h+(fold?'</details>':'</div>');
   }).join('');
-  r.kitchens.forEach(function(k){ k.rows.forEach(function(x){ if(x.canDist && x.confirmed && $('kc_'+x.id)) kOutCheck(x.id); }); });
+  r.kitchens.forEach(function(k){ k.rows.forEach(function(x){ if($('kq_'+x.id) && $('kst_'+x.id)) kCombCheck(x.id); else if(x.canDist && x.confirmed && $('kc_'+x.id)) kOutCheck(x.id); }); });
   if(r.isToday && S.kb && !r.overview){ S.kb.confirm=todo; kBadge(); }
 }
 /* Allergies against the menu (v7.8): alternatives the kitchen should prepare, per school */
@@ -1442,6 +1451,29 @@ function kConfirm(kid){
   (others.length ? call('apiKitchenOrder',S.uid,S.pin,S.k.ds,S.k.shift,others) : Promise.resolve())
     .then(function(){ return call('apiKitchenConfirm',S.uid,S.pin,kid,S.k.ds,S.k.shift,menu,own); })
     .then(function(r){ kDone('Order confirmed ('+r.confirmed+' school'+(r.confirmed===1?'':'s')+'). Prepared and distributed now equal the order – use Double / leftover if that changes.'); }).catch(kFail);
+}
+/* v10.07: kitchen with no kitchen supervisor (Ray of Hope) – the monitor enters prepared and the distribution in one form */
+function kComb(k,x){ return !!(k.noKs && k.canConfirm && x.canDist && !x.onSnacks && !(S.k&&S.k.overview)); }
+function kCombCheck(id){
+  var x=kRow(id), c=$('kc_'+id), p=$('kq_'+id).value, st=$('kst_'+id).value, db=+($('kdb_'+id).value||0), l=+($('kl_'+id).value||0);
+  if(p===''){ c.className='lchk'; c.textContent='Enter the number prepared.'; $('kx_'+id).classList.add('hidden'); return false; }
+  if(st===''){ c.className='lchk'; c.textContent='Enter the students.'; $('kx_'+id).classList.add('hidden'); return false; }
+  p=+p; st=+st; var tot=st+db+l;
+  $('kx_'+id).classList.toggle('hidden', !(st>x.students));
+  if(db>2*st){ c.className='lchk bad'; c.textContent='⚠ Double portions ('+db+') cannot be more than twice the students ('+st+') – up to 3 per student.'; return false; }
+  if(tot!==p){ c.className='lchk bad'; c.textContent='⚠ Students '+st+' + double '+db+' + leftover '+l+' = '+tot+' – prepared is '+p+' ('+(tot>p?(tot-p)+' too many':(p-tot)+' missing')+').'; return false; }
+  c.className='lchk good'; c.textContent='✓ '+st+' + '+db+' + '+l+' = '+p+' prepared'; return true;
+}
+function kSaveComb(kid,id){
+  show($('kOk'),''); show($('kErr'),'');
+  var x=kRow(id), k=S.k.kitchens.filter(function(q){return q.id===kid;})[0], sw=$('kms_'+kid), fv=$('kmf_'+kid);
+  if(!sw||!fv||!sw.value||!fv.value){ show($('kErr'),'Choose the sandwich and the fruit / vegetable of the day.'); window.scrollTo(0,0); return; }
+  if(!kCombCheck(id)){ show($('kErr'),x.name+': '+$('kc_'+id).textContent.replace(/^⚠ /,'')); window.scrollTo(0,0); return; }
+  var menu=sw.value+' + '+fv.value, q=$('kq_'+id).value, needPrep=!x.confirmed || String(q)!==String(x.ordered) || menu!==String(k.menu||'').replace(/^Day \d+ – /,'');
+  busy(true);
+  (needPrep ? call('apiKitchenPrep',S.uid,S.pin,kid,S.k.ds,S.k.shift,menu,[{id:id, qty:q}]) : Promise.resolve())
+    .then(function(){ return call('apiKitchenOut',S.uid,S.pin,S.k.ds,S.k.shift,[{id:id, st:$('kst_'+id).value, dbl:+($('kdb_'+id).value||0), left:+($('kl_'+id).value||0), recv:'', note:''}]); })
+    .then(function(r){ kDone(r.pending ? 'Sent to your Project Officer for approval.' : 'Saved.'); }).catch(kFail);
 }
 /* v10.03 */
 function kRecv(id){ $('krb_'+id).classList.remove('hidden'); $('kra_'+id).classList.add('hidden'); $('kp_'+id).focus(); kOutCheck(id); }
